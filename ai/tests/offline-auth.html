@@ -10,16 +10,23 @@
     event.preventDefault();
 
     try {
-      let failed = false;
-      try {
-        new AI_Instance({ openrouter_api_key: "" });
-      } catch (error) {
-        failed = true;
-        assertContains(String(error), "OPENROUTER_API_KEY", "missing key error");
-      }
+      const ai = new AI_Instance({ model: "openai/gpt-4o-mini" });
+      ai.set_auth_token("offline-token");
 
-      if (!failed) {
-        throw new Error("Expected constructor failure without a key.");
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = async (url, options) => {
+        assertContains(String(url), "openrouter.ai/api/v1/chat/completions", "request url");
+        assertContains(options.headers.get("Authorization"), "Bearer offline-token", "authorization header");
+        return new Response(JSON.stringify({ choices: [{ message: { content: "ok" } }] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      };
+
+      try {
+        await ai.send_message("hello");
+      } finally {
+        globalThis.fetch = originalFetch;
       }
 
       ui.write(["pass"]);

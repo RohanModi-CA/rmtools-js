@@ -56,7 +56,12 @@ The chat page is split into three regions:
 - middle panel: active conversation and message composer
 - right panel: model, custom model, thinking value, and system prompt
 
-The left and right panels can be collapsed from the top bar. Collapse state is UI-only and is not written into chat archives.
+The header has two insertion points for importers:
+
+- `#header-top-slot`: a strip above the built-in header
+- `#header-inline-slot`: a horizontal slot inside the built-in header
+
+The built-in header can be hidden from code with `setHeaderHidden(true)`. The exported `chatHeaderSlots` object gives direct access to the two insertion points. Header visibility is UI-only and is not written into chat archives.
 
 ## Source Layout
 

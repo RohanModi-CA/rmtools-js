@@ -23,6 +23,12 @@ These modules are stable enough to import from another browser app.
 - `client.send(messages, { onText })`: send messages and stream deltas through `onText`.
 - `client.stop()`: abort the active request.
 
+## `app.js`
+
+- `setHeaderHidden(hidden)`: hide or show the built-in chat header shell.
+- `chatHeaderSlots.top`: element above the built-in header for vertical insertions.
+- `chatHeaderSlots.inline`: element inside the built-in header for horizontal insertions.
+
 ## `archive.js`
 
 - `exportRmaiChat(state)`: return a `.rmaichat` ZIP `Blob`.

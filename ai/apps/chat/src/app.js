@@ -26,26 +26,32 @@ let state = loadChatState();
 let catalog = loadModelCatalog();
 let pendingAttachments = [];
 let currentClient = null;
+let headerCollapsed = false;
 let leftPanelCollapsed = false;
 let rightPanelCollapsed = false;
 let modelSearch = "";
 
 app.innerHTML = `
   <main class="chat-app">
-    <header class="topbar">
-      <div class="brand">
-        <h1>rmAI Chat</h1>
-        <div class="status" id="status"></div>
-      </div>
-      <div class="topbar-actions">
-        <button type="button" id="toggle-left">Hide library</button>
-        <button type="button" id="toggle-right">Hide settings</button>
-      </div>
-      <label class="field-row">
-        <span>OpenRouter key</span>
-        <input id="api-key" type="password" autocomplete="off" placeholder="Paste key for this browser session">
-      </label>
-    </header>
+    <div class="header-shell">
+      <div class="header-top-slot" id="header-top-slot" aria-label="Header top slot"></div>
+
+      <header class="topbar">
+        <div class="brand">
+          <h1>rmAI Chat</h1>
+          <div class="status" id="status"></div>
+        </div>
+        <div class="header-inline-slot" id="header-inline-slot" aria-label="Header inline slot"></div>
+        <div class="topbar-actions">
+          <button type="button" id="toggle-left">Hide library</button>
+          <button type="button" id="toggle-right">Hide settings</button>
+        </div>
+        <label class="field-row topbar-field">
+          <span>OpenRouter key</span>
+          <input id="api-key" type="password" autocomplete="off" placeholder="Paste key for this browser session">
+        </label>
+      </header>
+    </div>
 
     <div class="workspace">
       <aside class="side-panel left-panel" id="left-panel" aria-label="Sessions and archive">
@@ -155,6 +161,14 @@ const els = {
   archivePanel: document.querySelector("#archive-panel"),
 };
 
+/**
+ * Header insertion points for embedders.
+ */
+export const chatHeaderSlots = {
+  top: document.querySelector("#header-top-slot"),
+  inline: document.querySelector("#header-inline-slot"),
+};
+
 bindEvents();
 render();
 
@@ -179,12 +193,25 @@ function bindEvents() {
 }
 
 function render() {
+  renderHeaderState();
   renderPanelState();
   renderMessages();
   renderSessions();
   renderSettings();
   renderAttachmentChips();
   saveChatState(state);
+}
+
+/**
+ * Hide or show the entire chat header shell.
+ */
+export function setHeaderHidden(hidden = true) {
+  headerCollapsed = Boolean(hidden);
+  renderHeaderState();
+}
+
+function renderHeaderState() {
+  els.root.classList.toggle("header-hidden", headerCollapsed);
 }
 
 function renderPanelState() {

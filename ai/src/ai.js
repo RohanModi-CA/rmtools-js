@@ -39,8 +39,13 @@ export class AI_Instance {
 
   _resolve_openrouter_key(openrouter_api_key = "") {
     const key = String(openrouter_api_key || "").trim() || String(globalThis.OPENROUTER_API_KEY || "").trim();
+    return key;
+  }
+
+  _current_openrouter_key() {
+    const key = String(this._openrouter_api_key || "").trim() || String(globalThis.OPENROUTER_API_KEY || "").trim();
     if (!key) {
-      throw new Error("rmAI: Set openrouter_api_key or OPENROUTER_API_KEY.");
+      throw new Error("rmAI: Set auth with set_auth_token(token) or openrouter_api_key.");
     }
     return key;
   }
@@ -171,6 +176,14 @@ export class AI_Instance {
     this.transcript = [];
     this._reset_function_calling();
     this.set_thinking(thinking);
+  }
+
+  /**
+   * Set the auth token used by later OpenRouter requests.
+   */
+  set_auth_token(openrouter_api_key = "") {
+    this._openrouter_api_key = this._resolve_openrouter_key(openrouter_api_key);
+    return this;
   }
 
   _text_part(text) {
@@ -419,7 +432,7 @@ export class AI_Instance {
     }
 
     const headers = {
-      Authorization: `Bearer ${this._openrouter_api_key}`,
+      Authorization: `Bearer ${this._current_openrouter_key()}`,
       "Content-Type": "application/json",
     };
 

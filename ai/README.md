@@ -32,6 +32,7 @@ Some Python filesystem and environment behavior cannot be translated literally i
   - a `File`
   - a `Blob`
   - a fetchable path or URL
+- `set_auth_token(token)` updates the bearer token on an existing instance
 - `OPENROUTER_API_KEY`, `OPENROUTER_HTTP_REFERER`, and `OPENROUTER_APP_TITLE` are read from browser globals if they are not passed explicitly
 - the constructor accepts either Python-style positional arguments or a single options object
 
@@ -42,11 +43,14 @@ Some Python filesystem and environment behavior cannot be translated literally i
 <script type="module">
   import { AI_Instance } from "./src/index.js";
 
-  const ai = new AI_Instance({ openrouter_api_key: "your-key" });
+  const ai = new AI_Instance({ model: "openai/gpt-4o-mini" });
+  ai.set_auth_token("your-key");
   const reply = await ai.send_message("Say hello in one short sentence.");
   console.log(reply);
 </script>
 ```
+
+If you already have the token at construction time, `new AI_Instance({ openrouter_api_key: "your-key" })` still works.
 
 The HTML test pages use relative fetches, so they work best when served from a local web server.
 
@@ -55,6 +59,7 @@ The HTML test pages use relative fetches, so they work best when served from a l
 `AI_Instance` exposes the same method names as Python:
 
 - `send_message(message)`
+- `set_auth_token(token)`
 - `set_thinking(thinking)`
 - `function_calling(...)`
 - `structured_output(...)`
