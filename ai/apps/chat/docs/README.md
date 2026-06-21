@@ -29,8 +29,24 @@ The page asks for an OpenRouter key in the browser. The key is used for the curr
 - opt-in OpenRouter model catalog refresh
 - `.rmaichat` archive export/import
 - light theme
-- markdown rendering with code blocks
+- markdown rendering with tables, lists, links, code blocks, and KaTeX math
 - message copy, edit, branch, and delete actions
+
+## Markdown And Math
+
+Messages are rendered with `markdown-it` and KaTeX. Supported math delimiters are:
+
+- inline: `$...$`, `\(...\)`
+- display: `$$...$$`, `\[...\]`
+- display environments: `equation`, `equation*`, `align`, `align*`, `aligned`, `gather`, `gather*`, `multline`, `multline*`, `alignat`, `alignat*`
+
+Display math can span controlled multi-line blocks, including:
+
+```text
+\[
+  1 + 2
+\]
+```
 
 ## Layout
 
@@ -49,7 +65,7 @@ The left and right panels can be collapsed from the top bar. Collapse state is U
 - `src/client.js`: thin OpenRouter streaming adapter
 - `src/archive.js`: `.rmaichat` import/export
 - `src/models.js`: model catalog seed/cache/refresh
-- `src/markdown.js`: small markdown renderer
+- `src/markdown.js`: `markdown-it` renderer plus KaTeX delimiter handling
 - `src/zip.js`: dependency-free stored-ZIP reader/writer
 
 See:

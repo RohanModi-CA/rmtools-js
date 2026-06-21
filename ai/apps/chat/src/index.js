@@ -2,7 +2,7 @@ export { fileToAttachment, attachmentSummary } from "./attachments.js";
 export { ChatClient, toOpenRouterMessages } from "./client.js";
 export { exportRmaiChat, importRmaiChat, downloadArchive } from "./archive.js";
 export { loadModelCatalog, refreshModelCatalog, modelOptions } from "./models.js";
-export { renderMarkdown } from "./markdown.js";
+export { KATEX_DELIMITERS, renderMarkdown } from "./markdown.js";
 export {
   CHAT_VERSION,
   DEFAULT_SETTINGS,
