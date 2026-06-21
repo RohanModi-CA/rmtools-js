@@ -35,7 +35,7 @@ function katexPlugin(md) {
   md.block.ruler.before("fence", "math_block", mathBlockRule, {
     alt: ["paragraph", "reference", "blockquote", "list"],
   });
-  md.inline.ruler.after("backticks", "math_inline", mathInlineRule);
+  md.inline.ruler.before("escape", "math_inline", mathInlineRule);
   md.renderer.rules.math_block = renderMathBlock;
   md.renderer.rules.math_inline = renderMathInline;
 }
