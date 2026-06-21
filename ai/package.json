@@ -4,10 +4,12 @@
   "description": "Browser JS translation of rmtools.ai",
   "type": "module",
   "exports": {
-    ".": "./src/index.js"
+    ".": "./src/index.js",
+    "./chat": "./apps/chat/src/index.js"
   },
   "files": [
     "src",
+    "apps",
     "tests",
     "README.md"
   ]

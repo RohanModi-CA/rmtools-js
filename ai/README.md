@@ -73,3 +73,12 @@ Open them in a browser or serve the folder locally and load the pages.
 
 The pages are intentionally small and direct so they stay close to the Python offline/live test intent.
 Each page includes an OpenRouter key input and a Run button so you do not need to set a browser global.
+
+## Chat Client
+
+The browser chat client lives in `apps/chat/`.
+
+Open `apps/chat/index.html` from a local web server to use it directly.
+Reusable chat modules are exported from `rmtools-js/chat`.
+
+See `apps/chat/docs/README.md` for the chat-specific docs.

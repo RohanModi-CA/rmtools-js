@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>rmAI Chat Tests</title>
+</head>
+<body>
+  <pre id="output">Running...</pre>
+  <script type="module">
+    import { exportRmaiChat, importRmaiChat } from "../src/archive.js";
+    import { createChatState, activeSession, appendMessage, makeMessage, branchFromMessage } from "../src/state.js";
+
+    const output = document.querySelector("#output");
+    const lines = [];
+
+    function assert(condition, message) {
+      if (!condition) throw new Error(message);
+      lines.push(`pass: ${message}`);
+    }
+
+    try {
+      let state = createChatState();
+      const session = activeSession(state);
+      state = appendMessage(state, session.id, makeMessage("user", "hello"));
+      const message = activeSession(state).messages[0];
+      state = branchFromMessage(state, session.id, message.id, "branch");
+
+      assert(state.sessions.length === 2, "branch creates a second session");
+      assert(activeSession(state).messages.length === 1, "branch keeps messages through source point");
+
+      const blob = exportRmaiChat(state);
+      const restored = await importRmaiChat(new File([blob], "chat.rmaichat", { type: "application/zip" }));
+      assert(restored.sessions.length === 2, "archive restores sessions");
+
+      output.textContent = lines.join("\n");
+    } catch (error) {
+      output.textContent = `fail: ${error.message}`;
+      throw error;
+    }
+  </script>
+</body>
+</html>
