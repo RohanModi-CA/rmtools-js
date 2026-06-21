@@ -19,26 +19,17 @@ export const KATEX_DELIMITERS = [
   { kind: "block", left: "\\begin{alignat*}", right: "\\end{alignat*}", display: true },
 ];
 
-const BLOCK_DELIMITERS = KATEX_DELIMITERS.filter((delimiter) => delimiter.kind !== "inline");
-const INLINE_DELIMITERS = KATEX_DELIMITERS.filter((delimiter) => delimiter.kind === "inline");
+const DELIMITERS = [...KATEX_DELIMITERS].sort((left, right) => right.left.length - left.left.length);
+const SKIP_TAGS = new Set(["CODE", "PRE", "SCRIPT", "STYLE", "TEXTAREA"]);
 
 const renderer = MarkdownIt({
   html: false,
   linkify: true,
   typographer: true,
   breaks: false,
-}).use(katexPlugin);
+});
 
 renderer.renderer.rules.link_open = safeLinkOpen;
-
-function katexPlugin(md) {
-  md.block.ruler.before("fence", "math_block", mathBlockRule, {
-    alt: ["paragraph", "reference", "blockquote", "list"],
-  });
-  md.inline.ruler.after("backticks", "math_inline", mathInlineRule);
-  md.renderer.rules.math_block = renderMathBlock;
-  md.renderer.rules.math_inline = renderMathInline;
-}
 
 function safeLinkOpen(tokens, index, options, env, self) {
   const hrefIndex = tokens[index].attrIndex("href");
@@ -53,92 +44,6 @@ function isSafeHref(href) {
   return /^(https?:|mailto:|#|\/)/i.test(href);
 }
 
-function mathBlockRule(state, startLine, endLine, silent) {
-  const line = getTrimmedLine(state, startLine);
-  const delimiter = BLOCK_DELIMITERS.find((item) => line.startsWith(item.left));
-  if (!delimiter) return false;
-
-  const parsed = readMathBlock(state, startLine, endLine, delimiter);
-  if (!parsed) return false;
-  if (silent) return true;
-
-  const token = state.push("math_block", "section", 0);
-  token.block = true;
-  token.content = parsed.content;
-  token.map = [startLine, parsed.nextLine];
-  state.line = parsed.nextLine;
-  return true;
-}
-
-function readMathBlock(state, startLine, endLine, delimiter) {
-  const lines = [];
-  for (let lineNumber = startLine; lineNumber < endLine; lineNumber += 1) {
-    const line = getTrimmedLine(state, lineNumber);
-    const body = lineNumber === startLine ? line.slice(delimiter.left.length) : line;
-    const closeIndex = findUnescaped(body, delimiter.right);
-    if (closeIndex !== -1) {
-      lines.push(body.slice(0, closeIndex));
-      return { content: lines.join("\n").trim(), nextLine: lineNumber + 1 };
-    }
-    lines.push(body);
-  }
-
-  return null;
-}
-
-function mathInlineRule(state, silent) {
-  const delimiter = INLINE_DELIMITERS.find((item) => state.src.startsWith(item.left, state.pos));
-  if (!delimiter || isEscaped(state.src, state.pos)) return false;
-  if (delimiter.left === "$" && !isValidDollarOpen(state.src, state.pos)) return false;
-
-  const start = state.pos + delimiter.left.length;
-  const end = findInlineClose(state.src, start, delimiter.right);
-  if (end === -1) return false;
-  if (delimiter.right === "$" && !isValidDollarClose(state.src, end)) return false;
-  if (silent) return true;
-
-  const token = state.push("math_inline", "math", 0);
-  token.content = state.src.slice(start, end).trim();
-  state.pos = end + delimiter.right.length;
-  return true;
-}
-
-function findInlineClose(source, start, rightDelimiter) {
-  for (let index = start; index < source.length; index += 1) {
-    if (source[index] === "\n") return -1;
-    if (!source.startsWith(rightDelimiter, index) || isEscaped(source, index)) continue;
-    return index;
-  }
-
-  return -1;
-}
-
-function findUnescaped(source, needle) {
-  let index = source.indexOf(needle);
-  while (index !== -1) {
-    if (!isEscaped(source, index)) return index;
-    index = source.indexOf(needle, index + needle.length);
-  }
-  return -1;
-}
-
-function getTrimmedLine(state, lineNumber) {
-  const start = state.bMarks[lineNumber] + state.tShift[lineNumber];
-  const end = state.eMarks[lineNumber];
-  return state.src.slice(start, end).trim();
-}
-
-function isValidDollarClose(source, index) {
-  const previous = source[index - 1] || "";
-  const next = source[index + 1] || "";
-  return !/\s/.test(previous) && !/[0-9]/.test(next);
-}
-
-function isValidDollarOpen(source, index) {
-  const next = source[index + 1] || "";
-  return !/\s/.test(next);
-}
-
 function isEscaped(source, index) {
   let slashCount = 0;
   for (let cursor = index - 1; cursor >= 0 && source[cursor] === "\\"; cursor -= 1) {
@@ -147,12 +52,79 @@ function isEscaped(source, index) {
   return slashCount % 2 === 1;
 }
 
-function renderMathBlock(tokens, index) {
-  return renderKatex(tokens[index].content, true);
+function isValidDollarOpen(source, index) {
+  const next = source[index + 1] || "";
+  return !/\s/.test(next) && !/[0-9]/.test(next);
 }
 
-function renderMathInline(tokens, index) {
-  return renderKatex(tokens[index].content, false);
+function isValidDollarClose(source, index) {
+  const previous = source[index - 1] || "";
+  const next = source[index + 1] || "";
+  return !/\s/.test(previous) && !/[0-9]/.test(next);
+}
+
+function findClosingDelimiter(source, delimiter, fromIndex) {
+  let index = fromIndex;
+  while (index < source.length) {
+    const match = source.indexOf(delimiter.right, index);
+    if (match === -1) return -1;
+    if (isEscaped(source, match)) {
+      index = match + delimiter.right.length;
+      continue;
+    }
+    if (delimiter.left === "$" && !isValidDollarClose(source, match)) {
+      index = match + delimiter.right.length;
+      continue;
+    }
+    return match;
+  }
+
+  return -1;
+}
+
+function parseMathSegments(source) {
+  const segments = [];
+  let index = 0;
+
+  while (index < source.length) {
+    const opening = findOpeningDelimiter(source, index);
+    if (!opening) {
+      segments.push({ type: "text", value: source.slice(index) });
+      break;
+    }
+
+    if (opening.start > index) {
+      segments.push({ type: "text", value: source.slice(index, opening.start) });
+    }
+
+    const closeIndex = findClosingDelimiter(source, opening.delimiter, opening.end);
+    if (closeIndex === -1) {
+      segments.push({ type: "text", value: source.slice(opening.start) });
+      break;
+    }
+
+    segments.push({
+      type: "math",
+      value: source.slice(opening.end, closeIndex),
+      display: opening.delimiter.display,
+    });
+    index = closeIndex + opening.delimiter.right.length;
+  }
+
+  return segments;
+}
+
+function findOpeningDelimiter(source, fromIndex) {
+  for (let index = fromIndex; index < source.length; index += 1) {
+    for (const delimiter of DELIMITERS) {
+      if (!source.startsWith(delimiter.left, index)) continue;
+      if (delimiter.left === "$" && !isValidDollarOpen(source, index)) continue;
+      if (isEscaped(source, index)) continue;
+      return { delimiter, start: index, end: index + delimiter.left.length };
+    }
+  }
+
+  return null;
 }
 
 function renderKatex(content, displayMode) {
@@ -164,6 +136,63 @@ function renderKatex(content, displayMode) {
   });
 }
 
+function escapeHtml(text) {
+  return String(text)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
+function renderTextWithMath(text) {
+  const parts = parseMathSegments(text);
+  if (parts.every((part) => part.type === "text")) {
+    return escapeHtml(text);
+  }
+
+  return parts
+    .map((part) => (part.type === "math" ? renderKatex(part.value, part.display) : escapeHtml(part.value)))
+    .join("");
+}
+
+function shouldSkipTextNode(node) {
+  let current = node.parentElement;
+  while (current) {
+    if (SKIP_TAGS.has(current.tagName)) return true;
+    current = current.parentElement;
+  }
+  return false;
+}
+
+function renderMathInHtml(html) {
+  const template = document.createElement("template");
+  template.innerHTML = html;
+
+  const walker = document.createTreeWalker(template.content, NodeFilter.SHOW_TEXT);
+  const textNodes = [];
+  while (walker.nextNode()) {
+    textNodes.push(walker.currentNode);
+  }
+
+  for (const node of textNodes) {
+    if (shouldSkipTextNode(node)) continue;
+    if (!hasAnyDelimiter(node.nodeValue || "")) continue;
+
+    const replacement = document.createElement("template");
+    replacement.innerHTML = renderTextWithMath(node.nodeValue || "");
+    node.parentNode.replaceChild(replacement.content, node);
+  }
+
+  return template.innerHTML;
+}
+
+function hasAnyDelimiter(text) {
+  return DELIMITERS.some((delimiter) => text.includes(delimiter.left));
+}
+
 export function renderMarkdown(text) {
-  return renderer.render(String(text || ""));
+  const html = renderer.render(String(text || ""));
+  if (typeof document === "undefined") return html;
+  return renderMathInHtml(html);
 }
