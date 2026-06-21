@@ -34,13 +34,13 @@ The page asks for an OpenRouter key in the browser. The key is used for the curr
 
 ## Markdown And Math
 
-Messages are rendered with `markdown-it` and KaTeX. Markdown is parsed first, then math delimiters are rendered in the generated HTML so math can live inside lists, blockquotes, tables, and other containers. Supported math delimiter families are:
+Messages are rendered with `markdown-it` and KaTeX. Supported math delimiter families are:
 
 - inline: `\(...\)`, `$...$`
 - block: `\[...\]`, `$$...$$`
 - environments: `\begin{...}...\end{...}` for `equation`, `align`, `aligned`, `gather`, `multline`, and `alignat`
 
-Display math can span controlled multi-line blocks, including blockquotes, lists, and table cells.
+Display math can span controlled multi-line blocks, including blockquotes and lists. If needed, the tokenizer can be widened further to other Markdown containers next.
 
 ```text
 \[
