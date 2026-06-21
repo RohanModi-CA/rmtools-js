@@ -11,6 +11,7 @@ import {
   cloneJson,
   createSession,
   makeMessage,
+  removeMessage,
   removeMessagesAfter,
   renameSession,
   replaceMessage,
@@ -25,13 +26,20 @@ let state = loadChatState();
 let catalog = loadModelCatalog();
 let pendingAttachments = [];
 let currentClient = null;
+let leftPanelCollapsed = false;
+let rightPanelCollapsed = false;
+let modelSearch = "";
 
 app.innerHTML = `
   <main class="chat-app">
     <header class="topbar">
-      <div>
+      <div class="brand">
         <h1>rmAI Chat</h1>
         <div class="status" id="status"></div>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" id="toggle-left">Hide library</button>
+        <button type="button" id="toggle-right">Hide settings</button>
       </div>
       <label class="field-row">
         <span>OpenRouter key</span>
@@ -39,43 +47,58 @@ app.innerHTML = `
       </label>
     </header>
 
-    <nav class="tabs" aria-label="Chat tabs">
-      <button class="tab active" data-tab="conversation">Conversation</button>
-      <button class="tab" data-tab="sessions">Sessions</button>
-      <button class="tab" data-tab="settings">Settings</button>
-      <button class="tab" data-tab="archive">Archive</button>
-    </nav>
-
-    <section class="view active" data-view="conversation">
-      <div class="conversation">
-        <div class="messages" id="messages"></div>
-        <form class="composer" id="composer">
-          <textarea id="composer-text" placeholder="Message"></textarea>
-          <div class="chips" id="attachment-chips"></div>
-          <div class="composer-actions">
-            <input id="file-input" type="file" multiple hidden>
-            <button type="button" id="attach-button">Attach</button>
-            <button type="submit" class="primary">Send</button>
-            <button type="button" id="stop-button">Stop</button>
-            <button type="button" id="retry-button">Retry</button>
+    <div class="workspace">
+      <aside class="side-panel left-panel" id="left-panel" aria-label="Sessions and archive">
+        <section class="panel-card">
+          <div class="panel-heading">
+            <h2>Sessions</h2>
           </div>
-        </form>
-      </div>
-    </section>
+          <div class="button-row">
+            <button id="new-session" class="primary">New session</button>
+            <button id="rename-session">Rename active</button>
+          </div>
+          <div class="session-list" id="session-list"></div>
+        </section>
 
-    <section class="view" data-view="sessions">
-      <div class="panel">
-        <div class="button-row">
-          <button id="new-session" class="primary">New session</button>
-          <button id="rename-session">Rename active</button>
+        <section class="panel-card archive-card" id="archive-panel">
+          <div class="panel-heading">
+            <h2>Archive</h2>
+          </div>
+          <div class="button-row">
+            <button id="export-chat" class="primary">Export .rmaichat</button>
+            <input id="import-file" type="file" accept=".rmaichat,application/zip" hidden>
+            <button id="import-chat">Import .rmaichat</button>
+          </div>
+          <p class="status">Drop a .rmaichat file here to import it.</p>
+        </section>
+      </aside>
+
+      <section class="conversation-panel" aria-label="Conversation">
+        <div class="conversation">
+          <div class="messages" id="messages"></div>
+          <form class="composer" id="composer">
+            <textarea id="composer-text" placeholder="Message"></textarea>
+            <div class="chips" id="attachment-chips"></div>
+            <div class="composer-actions">
+              <input id="file-input" type="file" multiple hidden>
+              <button type="button" id="attach-button">Attach</button>
+              <button type="submit" class="primary">Send</button>
+              <button type="button" id="stop-button">Stop</button>
+              <button type="button" id="retry-button">Retry</button>
+            </div>
+          </form>
         </div>
-        <div class="session-list" id="session-list"></div>
-      </div>
-    </section>
+      </section>
 
-    <section class="view" data-view="settings">
-      <form class="panel" id="settings-form">
-        <div class="settings-grid">
+      <aside class="side-panel right-panel" id="right-panel" aria-label="Settings">
+        <form class="panel-card settings-card" id="settings-form">
+          <div class="panel-heading">
+            <h2>Settings</h2>
+          </div>
+          <label class="field-row">
+            <span>Model search</span>
+            <input id="model-search" type="search" placeholder="Search model name or slug">
+          </label>
           <label class="field-row">
             <span>Model</span>
             <select id="model-select"></select>
@@ -88,34 +111,26 @@ app.innerHTML = `
             <span>Thinking</span>
             <input id="thinking" type="number" min="0" max="1" step="0.1">
           </label>
-        </div>
-        <label class="field-row">
-          <span>System prompt</span>
-          <textarea id="system-prompt" placeholder="Optional system prompt"></textarea>
-        </label>
-        <div class="button-row">
-          <button type="submit" class="primary">Save settings</button>
-          <button type="button" id="refresh-models">Refresh model catalog</button>
-        </div>
-      </form>
-    </section>
-
-    <section class="view" data-view="archive">
-      <div class="panel" id="archive-panel">
-        <div class="button-row">
-          <button id="export-chat" class="primary">Export .rmaichat</button>
-          <input id="import-file" type="file" accept=".rmaichat,application/zip" hidden>
-          <button id="import-chat">Import .rmaichat</button>
-        </div>
-        <p class="status">Drop a .rmaichat file here to import it.</p>
-      </div>
-    </section>
+          <label class="field-row">
+            <span>System prompt</span>
+            <textarea id="system-prompt" placeholder="Optional system prompt"></textarea>
+          </label>
+          <div class="button-row">
+            <button type="submit" class="primary">Save settings</button>
+            <button type="button" id="refresh-models">Refresh model catalog</button>
+          </div>
+        </form>
+      </aside>
+    </div>
   </main>
 `;
 
 const els = {
   status: document.querySelector("#status"),
+  toggleLeft: document.querySelector("#toggle-left"),
+  toggleRight: document.querySelector("#toggle-right"),
   apiKey: document.querySelector("#api-key"),
+  root: document.querySelector(".chat-app"),
   messages: document.querySelector("#messages"),
   composer: document.querySelector("#composer"),
   composerText: document.querySelector("#composer-text"),
@@ -128,6 +143,7 @@ const els = {
   newSession: document.querySelector("#new-session"),
   renameSession: document.querySelector("#rename-session"),
   settingsForm: document.querySelector("#settings-form"),
+  modelSearch: document.querySelector("#model-search"),
   modelSelect: document.querySelector("#model-select"),
   customModel: document.querySelector("#custom-model"),
   thinking: document.querySelector("#thinking"),
@@ -143,10 +159,8 @@ bindEvents();
 render();
 
 function bindEvents() {
-  document.querySelectorAll(".tab").forEach((button) => {
-    button.addEventListener("click", () => selectTab(button.dataset.tab));
-  });
-
+  els.toggleLeft.addEventListener("click", toggleLeftPanel);
+  els.toggleRight.addEventListener("click", toggleRightPanel);
   els.attachButton.addEventListener("click", () => els.fileInput.click());
   els.fileInput.addEventListener("change", queueFiles);
   els.composer.addEventListener("submit", sendMessage);
@@ -155,6 +169,7 @@ function bindEvents() {
   els.newSession.addEventListener("click", createNewSession);
   els.renameSession.addEventListener("click", renameActiveSession);
   els.settingsForm.addEventListener("submit", saveSettings);
+  els.modelSearch.addEventListener("input", updateModelSearch);
   els.refreshModels.addEventListener("click", refreshModels);
   els.exportChat.addEventListener("click", exportChat);
   els.importChat.addEventListener("click", () => els.importFile.click());
@@ -163,17 +178,30 @@ function bindEvents() {
   els.archivePanel.addEventListener("drop", importDroppedArchive);
 }
 
-function selectTab(name) {
-  document.querySelectorAll(".tab").forEach((button) => button.classList.toggle("active", button.dataset.tab === name));
-  document.querySelectorAll(".view").forEach((view) => view.classList.toggle("active", view.dataset.view === name));
-}
-
 function render() {
+  renderPanelState();
   renderMessages();
   renderSessions();
   renderSettings();
   renderAttachmentChips();
   saveChatState(state);
+}
+
+function renderPanelState() {
+  els.root.classList.toggle("left-collapsed", leftPanelCollapsed);
+  els.root.classList.toggle("right-collapsed", rightPanelCollapsed);
+  els.toggleLeft.textContent = leftPanelCollapsed ? "Show library" : "Hide library";
+  els.toggleRight.textContent = rightPanelCollapsed ? "Show settings" : "Hide settings";
+}
+
+function toggleLeftPanel() {
+  leftPanelCollapsed = !leftPanelCollapsed;
+  renderPanelState();
+}
+
+function toggleRightPanel() {
+  rightPanelCollapsed = !rightPanelCollapsed;
+  renderPanelState();
 }
 
 function renderMessages() {
@@ -189,6 +217,7 @@ function renderMessages() {
           <button data-action="copy">Copy</button>
           <button data-action="edit">Edit</button>
           <button data-action="branch">Branch</button>
+          <button class="danger" data-action="delete">Delete</button>
         </span>
       </div>
       <div class="message-body">${renderMarkdown(message.text || "")}</div>
@@ -198,6 +227,7 @@ function renderMessages() {
     item.querySelector('[data-action="copy"]').addEventListener("click", () => navigator.clipboard.writeText(message.text || ""));
     item.querySelector('[data-action="edit"]').addEventListener("click", () => editMessage(message));
     item.querySelector('[data-action="branch"]').addEventListener("click", () => branchMessage(message));
+    item.querySelector('[data-action="delete"]').addEventListener("click", () => deleteMessage(message));
     els.messages.append(item);
   }
 }
@@ -232,7 +262,9 @@ function renderSessions() {
 
 function renderSettings() {
   const session = activeSession(state);
-  const options = modelOptions(catalog);
+  const selectedModel = session.settings.model;
+  const options = filterModelOptions(modelOptions(catalog), modelSearch, selectedModel);
+  els.modelSearch.value = modelSearch;
   els.modelSelect.replaceChildren();
   for (const option of options) {
     const modelOption = document.createElement("option");
@@ -240,10 +272,23 @@ function renderSettings() {
     modelOption.textContent = option.label;
     els.modelSelect.append(modelOption);
   }
-  els.modelSelect.value = session.settings.model;
+  els.modelSelect.value = selectedModel;
   els.customModel.value = session.settings.custom_model || "";
   els.thinking.value = session.settings.thinking ?? "";
   els.systemPrompt.value = session.settings.system_prompt || "";
+}
+
+function filterModelOptions(options, query, selectedModel) {
+  const normalizedQuery = query.trim().toLowerCase();
+  const filtered = normalizedQuery
+    ? options.filter((option) => `${option.id} ${option.label}`.toLowerCase().includes(normalizedQuery))
+    : options;
+  if (!selectedModel || filtered.some((option) => option.id === selectedModel)) {
+    return filtered;
+  }
+
+  const selectedOption = options.find((option) => option.id === selectedModel) || { id: selectedModel, label: selectedModel };
+  return [selectedOption, ...filtered];
 }
 
 function renderAttachmentChips() {
@@ -355,6 +400,18 @@ function branchMessage(message) {
   const source = activeSession(state);
   state = branchFromMessage(state, source.id, message.id, `${source.name} branch`);
   render();
+}
+
+function deleteMessage(message) {
+  if (!confirm("Delete this message from the transcript?")) return;
+  const source = activeSession(state);
+  state = removeMessage(state, source.id, message.id);
+  render();
+}
+
+function updateModelSearch() {
+  modelSearch = els.modelSearch.value;
+  renderSettings();
 }
 
 function createNewSession() {

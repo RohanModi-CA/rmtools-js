@@ -18,16 +18,29 @@ The page asks for an OpenRouter key in the browser. The key is used for the curr
 
 - named sessions
 - one active conversation at a time
+- three-panel layout: sessions/archive, conversation, settings
+- collapsible left and right panels
 - localStorage persistence
 - streaming assistant messages
 - inline attachment chips
 - branch from any message
 - retry and stop controls
-- model dropdown plus custom model input
+- searchable model dropdown plus custom model input
 - opt-in OpenRouter model catalog refresh
 - `.rmaichat` archive export/import
 - light theme
 - markdown rendering with code blocks
+- message copy, edit, branch, and delete actions
+
+## Layout
+
+The chat page is split into three regions:
+
+- left panel: sessions and `.rmaichat` archive import/export
+- middle panel: active conversation and message composer
+- right panel: model, custom model, thinking value, and system prompt
+
+The left and right panels can be collapsed from the top bar. Collapse state is UI-only and is not written into chat archives.
 
 ## Source Layout
 

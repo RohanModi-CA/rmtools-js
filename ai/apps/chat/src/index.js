@@ -15,6 +15,7 @@ export {
   updateSessionSettings,
   appendMessage,
   replaceMessage,
+  removeMessage,
   removeMessagesAfter,
   branchFromMessage,
   makeMessage,

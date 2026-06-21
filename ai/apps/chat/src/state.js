@@ -83,6 +83,14 @@ export function removeMessagesAfter(state, session_id, message_id) {
   });
 }
 
+export function removeMessage(state, session_id, message_id) {
+  return updateSession(state, session_id, (session) => ({
+    ...session,
+    messages: session.messages.filter((message) => message.id !== message_id),
+    updated_at: nowIso(),
+  }));
+}
+
 export function branchFromMessage(state, session_id, message_id, name = "Branched chat") {
   const source = state.sessions.find((session) => session.id === session_id);
   if (!source) {
