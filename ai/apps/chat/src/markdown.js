@@ -53,6 +53,25 @@ function isSafeHref(href) {
   return /^(https?:|mailto:|#|\/)/i.test(href);
 }
 
+function protectTableMath(source) {
+  const lines = String(source || "").split("\n");
+  const replacements = [];
+
+  for (let index = 0; index < lines.length; index += 1) {
+    if (!isTableHeader(lines[index], lines[index + 1])) continue;
+
+    lines[index] = replaceInlineMathWithPlaceholders(lines[index], replacements);
+    index += 2;
+    while (index < lines.length && isTableRow(lines[index])) {
+      lines[index] = replaceInlineMathWithPlaceholders(lines[index], replacements);
+      index += 1;
+    }
+    index -= 1;
+  }
+
+  return { source: lines.join("\n"), replacements };
+}
+
 function mathBlockRule(state, startLine, endLine, silent) {
   const line = getTrimmedLine(state, startLine);
   const delimiter = BLOCK_DELIMITERS.find((item) => line.startsWith(item.left));
@@ -147,6 +166,76 @@ function isEscaped(source, index) {
   return slashCount % 2 === 1;
 }
 
+function isTableHeader(line, nextLine) {
+  return Boolean(line && nextLine && isTableRow(line) && isTableSeparator(nextLine));
+}
+
+function isTableRow(line) {
+  return typeof line === "string" && line.includes("|");
+}
+
+function isTableSeparator(line) {
+  return /^\s*\|?(?:\s*:?-+:?\s*\|)+\s*:?-+:?\s*\|?\s*$/.test(line);
+}
+
+function replaceInlineMathWithPlaceholders(text, replacements) {
+  let output = "";
+  let index = 0;
+
+  while (index < text.length) {
+    const opening = findOpeningDelimiter(text, index, INLINE_DELIMITERS);
+    if (!opening) {
+      output += text.slice(index);
+      break;
+    }
+
+    output += text.slice(index, opening.start);
+    const closeIndex = findClosingDelimiter(text, opening.delimiter, opening.end);
+    if (closeIndex === -1) {
+      output += text.slice(opening.start);
+      break;
+    }
+
+    replacements.push(renderKatex(text.slice(opening.end, closeIndex).trim(), false));
+    output += `@@RMATH_TABLE_${replacements.length - 1}@@`;
+    index = closeIndex + opening.delimiter.right.length;
+  }
+
+  return output;
+}
+
+function findOpeningDelimiter(source, fromIndex, delimiters = DELIMITERS) {
+  for (let index = fromIndex; index < source.length; index += 1) {
+    for (const delimiter of delimiters) {
+      if (!source.startsWith(delimiter.left, index)) continue;
+      if (delimiter.left === "$" && !isValidDollarOpen(source, index)) continue;
+      if (isEscaped(source, index)) continue;
+      return { delimiter, start: index, end: index + delimiter.left.length };
+    }
+  }
+
+  return null;
+}
+
+function findClosingDelimiter(source, delimiter, fromIndex) {
+  let index = fromIndex;
+  while (index < source.length) {
+    const match = source.indexOf(delimiter.right, index);
+    if (match === -1) return -1;
+    if (isEscaped(source, match)) {
+      index = match + delimiter.right.length;
+      continue;
+    }
+    if (delimiter.left === "$" && !isValidDollarClose(source, match)) {
+      index = match + delimiter.right.length;
+      continue;
+    }
+    return match;
+  }
+
+  return -1;
+}
+
 function renderMathBlock(tokens, index) {
   return renderKatex(tokens[index].content, true);
 }
@@ -165,5 +254,10 @@ function renderKatex(content, displayMode) {
 }
 
 export function renderMarkdown(text) {
-  return renderer.render(String(text || ""));
+  const protectedSource = protectTableMath(text);
+  const html = renderer.render(protectedSource.source);
+  return protectedSource.replacements.reduce(
+    (output, replacement, index) => output.replaceAll(`@@RMATH_TABLE_${index}@@`, replacement),
+    html,
+  );
 }
