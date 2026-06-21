@@ -1,0 +1,14 @@
+{
+  "name": "rmtools-js",
+  "version": "0.1.0",
+  "description": "Browser JS translation of rmtools.ai",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "src",
+    "tests",
+    "README.md"
+  ]
+}

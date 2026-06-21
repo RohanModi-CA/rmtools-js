@@ -1,0 +1,66 @@
+<!doctype html>
+<html>
+<body>
+<script type="module">
+  import { AI_Instance } from "../src/index.js";
+  import { assertEqual, createHarness } from "./common.js";
+
+  function add({ a, b }) {
+    return a + b;
+  }
+
+  const ui = createHarness("Offline Function Calling", { requireKey: false });
+  ui.form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+      const ai = new AI_Instance({ openrouter_api_key: "offline", model: "openai/gpt-4o-mini" });
+      await ai.function_calling([["add", add]], "../tests/data/schemas/tool_schema.json", null, ["add"], false, true);
+
+      const calls = [];
+      ai._http_json_request = async (_url, payload) => {
+        calls.push(payload);
+        if (calls.length === 1) {
+          return {
+            choices: [
+              {
+                message: {
+                  role: "assistant",
+                  tool_calls: [
+                    {
+                      id: "call_1",
+                      type: "function",
+                      function: {
+                        name: "add",
+                        arguments: JSON.stringify({ a: 2, b: 3 }),
+                      },
+                    },
+                  ],
+                },
+              },
+            ],
+          };
+        }
+
+        return {
+          choices: [
+            {
+              message: {
+                role: "assistant",
+                content: "sum=5",
+              },
+            },
+          ],
+        };
+      };
+
+      const reply = await ai.send_message("Use the add tool.");
+      assertEqual(reply, null, "pause_after_tool_execution should stop after tools");
+      assertEqual(ai.transcript.length, 3, "transcript should include user, assistant tool call, tool result");
+      ui.write(["pass"]);
+    } catch (error) {
+      ui.fail(error);
+    }
+  });
+</script>
+</body>
+</html>

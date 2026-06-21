@@ -1,0 +1,35 @@
+<!doctype html>
+<html>
+<body>
+<script type="module">
+  import { AI_Instance } from "../src/index.js";
+  import { assertEqual, assertContains, createHarness, makeTextFile, makeTinyPngFile } from "./common.js";
+
+  const ui = createHarness("Offline Transcript", { requireKey: false });
+  ui.form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+      const ai = new AI_Instance({ openrouter_api_key: "offline", model: "openai/gpt-4o-mini" });
+      await ai.attach_text("Reply with the exact token OFFLINE_INLINE_OK.");
+      await ai.attach_text(null, makeTextFile("attachment.txt", "Reply with the exact token OFFLINE_FILE_OK."));
+      await ai.attach_file(makeTinyPngFile());
+
+      assertEqual(ai.transcript.length, 3, "transcript length");
+      assertEqual(ai.transcript[0].role, "user", "first role");
+      assertEqual(ai.transcript[0].parts[0].kind, "text", "first part kind");
+      assertEqual(ai.transcript[2].parts[0].kind, "file", "third part kind");
+      assertContains(ai.transcript[0].parts[0].text.toUpperCase(), "OFFLINE_INLINE_OK", "inline text");
+
+      const context = await ai.context_save();
+      const restored = new AI_Instance({ openrouter_api_key: "offline", model: "openai/gpt-4o-mini" });
+      await restored.context_load(context);
+
+      assertEqual(JSON.stringify(restored.transcript), JSON.stringify(ai.transcript), "transcript round-trip");
+      ui.write(["pass"]);
+    } catch (error) {
+      ui.fail(error);
+    }
+  });
+</script>
+</body>
+</html>

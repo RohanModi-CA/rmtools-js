@@ -1,0 +1,32 @@
+<!doctype html>
+<html>
+<body>
+<script type="module">
+  import { AI_Instance } from "../src/index.js";
+  import { assertContains, createHarness } from "./common.js";
+
+  const ui = createHarness("Offline Auth", { requireKey: false });
+  ui.form.addEventListener("submit", (event) => {
+    event.preventDefault();
+
+    try {
+      let failed = false;
+      try {
+        new AI_Instance({ openrouter_api_key: "" });
+      } catch (error) {
+        failed = true;
+        assertContains(String(error), "OPENROUTER_API_KEY", "missing key error");
+      }
+
+      if (!failed) {
+        throw new Error("Expected constructor failure without a key.");
+      }
+
+      ui.write(["pass"]);
+    } catch (error) {
+      ui.fail(error);
+    }
+  });
+</script>
+</body>
+</html>

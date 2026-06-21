@@ -1,0 +1,33 @@
+<!doctype html>
+<html>
+<body>
+<script type="module">
+  import { AI_Instance } from "../src/index.js";
+  import { assert, assertEqual, createHarness, makeTextFile } from "./common.js";
+
+  const ui = createHarness("Offline Serialization", { requireKey: false });
+  ui.form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+      const ai = new AI_Instance({ openrouter_api_key: "offline", model: "openai/gpt-4o-mini" });
+      await ai.attach_text("Hello from offline serialization.");
+      await ai.attach_file(makeTextFile("attachment.txt", "Attached text."));
+      await ai.structured_output("../tests/data/schemas/basic_schema.json");
+
+      const messages = ai._openrouter_messages(ai.transcript);
+      const responseFormat = ai._openrouter_response_format();
+
+      assert(messages.length > 0, "messages should not be empty");
+      assertEqual(messages[0].content, "Hello from offline serialization.", "first message text");
+      assert(responseFormat !== null, "response format should exist");
+
+      await ai.structured_output();
+      assertEqual(JSON.stringify(ai.config), JSON.stringify({}), "structured output clear");
+      ui.write(["pass"]);
+    } catch (error) {
+      ui.fail(error);
+    }
+  });
+</script>
+</body>
+</html>

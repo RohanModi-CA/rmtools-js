@@ -1,0 +1,25 @@
+<!doctype html>
+<html>
+<body>
+<script type="module">
+  import { AI_Instance } from "../src/index.js";
+  import { createHarness } from "./common.js";
+
+  const ui = createHarness("Live File", { requireKey: true });
+  ui.form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+      const key = ui.readKey();
+      if (!key) {
+        throw new Error("Set OpenRouter key before running this page.");
+      }
+
+      new AI_Instance({ openrouter_api_key: key });
+      ui.write(["ready"]);
+    } catch (error) {
+      ui.fail(error);
+    }
+  });
+</script>
+</body>
+</html>

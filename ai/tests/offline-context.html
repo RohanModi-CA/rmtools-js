@@ -1,0 +1,28 @@
+<!doctype html>
+<html>
+<body>
+<script type="module">
+  import { AI_Instance } from "../src/index.js";
+  import { assertEqual, createHarness } from "./common.js";
+
+  const ui = createHarness("Offline Context", { requireKey: false });
+  ui.form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+      const ai = new AI_Instance({ openrouter_api_key: "offline", model: "openai/gpt-4o-mini" });
+      await ai.attach_text("Remember CONTEXT_OK.");
+      await ai.structured_output("../tests/data/schemas/basic_schema.json");
+
+      const json = await ai.context_save();
+      const restored = new AI_Instance({ openrouter_api_key: "offline", model: "openai/gpt-4o-mini" });
+      await restored.context_load(json);
+
+      assertEqual(JSON.stringify(restored.config), JSON.stringify(ai.config), "config round-trip");
+      ui.write(["pass"]);
+    } catch (error) {
+      ui.fail(error);
+    }
+  });
+</script>
+</body>
+</html>
